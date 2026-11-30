@@ -126,6 +126,7 @@
       <div class="actions">
         <button id="check-saved" type="button">Проверить сохранённый адрес</button>
         <button id="check-worker" class="secondary" type="button">Проверить Worker</button>
+        <button id="copy-result" class="secondary" type="button">Скопировать результат</button>
       </div>
 
       <pre id="out">Нажмите кнопку проверки.</pre>
@@ -227,6 +228,19 @@
 
       document.getElementById('check-worker').addEventListener('click', () => {
         check('Worker', WORKER_URL);
+      });
+
+      document.getElementById('copy-result').addEventListener('click', async (event) => {
+        const button = event.currentTarget;
+        try {
+          await navigator.clipboard.writeText(out.textContent);
+          button.textContent = 'Скопировано';
+          setTimeout(() => {
+            button.textContent = 'Скопировать результат';
+          }, 1500);
+        } catch {
+          button.textContent = 'Не удалось скопировать';
+        }
       });
 
       renderSummary();
