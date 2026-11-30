@@ -203,7 +203,7 @@
             url,
             '',
             `HTTP ${response.status} ${status} · ${Date.now() - started} мс`,
-            `Access-Control-Allow-Origin: ${response.headers.get('access-control-allow-origin') || 'нет'}`,
+            'CORS: запрос выполнен',
             '',
             text.slice(0, 1600),
           ].join('\n');
