@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Диагностика · clinica</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #172622;
+        --muted: #5f716c;
+        --line: #dce5e1;
+        --paper: #ffffff;
+        --cloud: #f3f7f5;
+        --brand: #00866a;
+        --bad: #c92a2a;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 20px;
+        background: #eef4f1;
+        color: var(--ink);
+        font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 22px;
+        border-radius: 20px;
+        background: var(--paper);
+        box-shadow: 0 18px 50px rgb(23 38 34 / 0.08);
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 22px;
+      }
+      p {
+        margin: 0 0 14px;
+        color: var(--muted);
+      }
+      dl {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        gap: 8px 14px;
+        margin: 18px 0;
+        padding: 14px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--cloud);
+      }
+      dt {
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+      }
+      dd {
+        margin: 0;
+        min-width: 0;
+        overflow-wrap: anywhere;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 12.5px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 16px 0;
+      }
+      button {
+        padding: 11px 15px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--brand);
+        color: #fff;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button.secondary {
+        border: 1px solid var(--line);
+        background: #fff;
+        color: var(--ink);
+      }
+      pre {
+        min-height: 110px;
+        margin: 0;
+        padding: 14px;
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: #0f1c19;
+        color: #d7f5ec;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font: 12.5px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
+      }
+      .hint {
+        margin-top: 14px;
+        font-size: 12.5px;
+      }
+      .ok {
+        color: var(--brand);
+        font-weight: 700;
+      }
+      .bad {
+        color: var(--bad);
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Диагностика clinica</h1>
+      <p>
+        Страница читает настройки, сохранённые в этом браузере, и проверяет API. Токен
+        отправляется только на адрес API и никуда больше.
+      </p>
+
+      <dl id="summary"></dl>
+
+      <div class="actions">
+        <button id="check-saved" type="button">Проверить сохранённый адрес</button>
+        <button id="check-worker" class="secondary" type="button">Проверить Worker</button>
+      </div>
+
+      <pre id="out">Нажмите кнопку проверки.</pre>
+
+      <p class="hint">
+        Если сохранённый адрес — <code>api.aijuju.rest</code>, а Worker работает, значит
+        в настройках приложения нужно выбрать профиль <b>AI Juju</b>. Если не работает
+        ни один адрес, телефон не может отправить запрос к Worker.
+      </p>
+    </main>
+
+    <script>
+      const SETTINGS_KEY = 'fastchat.static.settings.v1';
+      const WORKER_URL = 'https://clinica-chat-proxy.1234kaunovgta.workers.dev/v1';
+
+      const summary = document.getElementById('summary');
+      const out = document.getElementById('out');
+
+      function readSettings() {
+        try {
+          return JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+        } catch {
+          return null;
+        }
+      }
+
+      function maskKey(key) {
+        if (!key) return 'не задан';
+        if (key.length <= 10) return `${key.length} символов`;
+        return `${key.length} символов, ${key.slice(0, 4)}…${key.slice(-4)}`;
+      }
+
+      function addRow(label, value) {
+        const dt = document.createElement('dt');
+        dt.textContent = label;
+        const dd = document.createElement('dd');
+        dd.textContent = value;
+        summary.append(dt, dd);
+      }
+
+      function renderSummary() {
+        const settings = readSettings();
+        summary.replaceChildren();
+        addRow('Страница', location.href);
+        addRow('Origin', location.origin);
+        addRow('Браузер', navigator.userAgent);
+        addRow('Адрес API', settings?.baseUrl || 'не задан');
+        addRow('Модель', settings?.preferredModel || 'не задана');
+        addRow('Ключ', maskKey(settings?.apiKey));
+      }
+
+      async function check(label, baseUrl) {
+        const settings = readSettings();
+        const key = settings?.apiKey;
+        if (!key) {
+          out.textContent = 'В этом браузере не найден ключ API. Сначала сохраните настройки в приложении.';
+          return;
+        }
+        if (!baseUrl) {
+          out.textContent = 'Адрес API не задан. Откройте настройки приложения и укажите адрес.';
+          return;
+        }
+        const url = `${baseUrl.replace(/\/+$/, '')}/models`;
+        out.textContent = `${label}\n${url}\n\nПроверяю…`;
+        const started = Date.now();
+        try {
+          const response = await fetch(url, {
+            headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' },
+          });
+          const text = await response.text();
+          const status = response.status >= 200 && response.status < 300 ? 'OK' : 'ОШИБКА';
+          out.textContent = [
+            label,
+            url,
+            '',
+            `HTTP ${response.status} ${status} · ${Date.now() - started} мс`,
+            `Access-Control-Allow-Origin: ${response.headers.get('access-control-allow-origin') || 'нет'}`,
+            '',
+            text.slice(0, 1600),
+          ].join('\n');
+        } catch (error) {
+          out.textContent = [
+            label,
+            url,
+            '',
+            `Ошибка fetch: ${error?.name || 'Error'}: ${error?.message || String(error)}`,
+            `Origin: ${location.origin}`,
+            '',
+            'Если адрес начинается с api.aijuju.rest — это CORS, нужен Worker.',
+            'Если адрес Worker — проверьте интернет, VPN, блокировщики и что страница открыта с bodyamafanya.github.io.',
+          ].join('\n');
+        }
+      }
+
+      document.getElementById('check-saved').addEventListener('click', () => {
+        const settings = readSettings();
+        check('Сохранённый адрес', settings?.baseUrl);
+      });
+
+      document.getElementById('check-worker').addEventListener('click', () => {
+        check('Worker', WORKER_URL);
+      });
+
+      renderSummary();
+    </script>
+  </body>
+</html>
