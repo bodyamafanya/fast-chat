@@ -3,7 +3,7 @@
  * Регистрируется только по HTTPS или на localhost.
  */
 
-const CACHE = 'fast-chat-v7';
+const CACHE = 'fast-chat-v8';
 const ROOT = new URL('./', self.location).href;
 const SHELL = [
   ROOT,
