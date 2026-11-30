@@ -46,9 +46,17 @@ function bearerToken(request) {
   return header.replace(/^Bearer\s+/i, '').trim();
 }
 
+function normalizedToken(value) {
+  return String(value || '').replace(/\s+/g, '');
+}
+
 function authorized(request, env) {
-  if (!env.PROXY_TOKEN) return false;
-  return bearerToken(request) === env.PROXY_TOKEN;
+  const token = normalizedToken(bearerToken(request));
+  if (env.PROXY_TOKEN && token === normalizedToken(env.PROXY_TOKEN)) return true;
+  if (env.SHARED_TOKEN) {
+    return token.toLowerCase() === normalizedToken(env.SHARED_TOKEN).toLowerCase();
+  }
+  return false;
 }
 
 export default {
